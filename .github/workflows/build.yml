@@ -1,0 +1,29 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Cari proyek (zip terbaru atau folder ini)
+        run: |
+          Z=$(ls -t *.zip 2>/dev/null | head -1 || true)
+          if [ -n "$Z" ]; then mkdir -p _p && unzip -q -o "$Z" -d _p; S=$(find _p -maxdepth 4 -name settings.gradle.kts | head -1); else S=$(find . -maxdepth 4 -name settings.gradle.kts | head -1); fi
+          if [ -z "$S" ]; then echo "settings.gradle.kts tidak ditemukan"; ls -R | head -50; exit 1; fi
+          echo "PROJ=$(dirname $S)" >> $GITHUB_ENV
+      - name: Build debug APK
+        working-directory: ${{ env.PROJ }}
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeatRun-APK
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
